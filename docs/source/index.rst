@@ -37,6 +37,7 @@ Pure NumPy. No external dependencies beyond NumPy 1.23+.
 
    sim
    fit
+   statespace
    options
    econometrics
    bootstrap

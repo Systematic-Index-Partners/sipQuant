@@ -11,6 +11,7 @@ options     : Option pricing: Black-Scholes, binomial, trinomial, barrier, sprea
 econometrics: OLS, robust regression, stationarity tests, structural break tests.
 sim         : Price process simulation: GBM, OU, Lévy-OU, GARCH, Heston, ARMA.
 fit         : Model calibration: OU, Lévy-OU, GARCH, Heston, copula, distribution fitting.
+statespace  : State-space estimation: Kalman local level, MLE, partial pooling.
 bootstrap   : Curve and surface construction: forward curves, discount curves, vol surfaces.
 portfolio   : Portfolio optimisation: mean-variance, HRP, risk parity, Black-Litterman.
 risk        : Risk metrics: VaR, CVaR, drawdown, Sortino, Calmar, Hill estimator.
@@ -52,6 +53,7 @@ from . import liquidity
 
 from . import ml
 from . import fit
+from . import statespace
 
 __version__ = '1.0.0'
 __author__ = 'SIP Global — Systematic Index Partners'

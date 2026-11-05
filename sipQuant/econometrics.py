@@ -1085,3 +1085,48 @@ def cusum(y, X, addConst=True):
         'critBands': {'upper': upper, 'lower': lower},
         'conclusion': conclusion,
     }
+
+
+def dieboldMariano(e1, e2, h=1, power=2):
+    """
+    Diebold-Mariano test of equal predictive accuracy.
+
+    The loss differential is |e1|^power - |e2|^power. The long-run variance
+    uses Bartlett-weighted Newey-West with h - 1 lags and the
+    Harvey-Leybourne-Newbold small-sample correction is applied, with
+    Student-t reference distribution on n - 1 degrees of freedom.
+
+    Parameters
+    ----------
+    e1, e2 : array_like
+        Forecast errors of the two competing forecasts.
+    h : int, optional
+        Forecast horizon. Default 1.
+    power : float, optional
+        Loss exponent (2 = squared error, 1 = absolute error). Default 2.
+
+    Returns
+    -------
+    dict
+        testStatistic, pValue, conclusion
+    """
+    d = np.abs(np.asarray(e1, dtype=float)) ** power - np.abs(np.asarray(e2, dtype=float)) ** power
+    n = len(d)
+    centered = d - d.mean()
+    lrv = centered @ centered / n
+    for k in range(1, h):
+        lrv += 2 * (1 - k / h) * (centered[k:] @ centered[:-k]) / n
+
+    if lrv <= 0:
+        stat, pValue = 0.0, 1.0
+    else:
+        stat = d.mean() / np.sqrt(lrv / n) * np.sqrt((n + 1 - 2 * h + h * (h - 1) / n) / n)
+        pValue = 2 * (1 - _tCdf(abs(stat), n - 1))
+
+    conclusion = "Reject H0: unequal accuracy" if pValue < 0.05 else "Fail to reject H0"
+
+    return {
+        'testStatistic': float(stat),
+        'pValue': float(pValue),
+        'conclusion': conclusion,
+    }

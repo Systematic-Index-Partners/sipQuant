@@ -42,6 +42,10 @@ Key Functions
 ``breuschPaganTest(y, X)``
     Breusch-Pagan heteroskedasticity test.
 
+``dieboldMariano(e1, e2, h=1, power=2)``
+    Diebold-Mariano test of equal predictive accuracy with Newey-West variance and the
+    Harvey-Leybourne-Newbold correction. Returns ``{testStatistic, pValue, conclusion}``.
+
 ``durbinWatson(residuals)``
     Durbin-Watson autocorrelation statistic. Values near 2.0 indicate no autocorrelation.
 
