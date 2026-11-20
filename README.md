@@ -1,8 +1,8 @@
 <p align="center">
   <a href="https://sipglobally.com/">
     <picture>
-      <source media="(prefers-color-scheme: dark)" srcset="docs/source/_static/logo-light.png">
-      <img src="docs/source/_static/logo.png" alt="SIP Global" width="120">
+      <source media="(prefers-color-scheme: dark)" srcset="https://raw.githubusercontent.com/Systematic-Index-Partners/sipQuant/main/docs/source/_static/logo-light.png">
+      <img src="https://raw.githubusercontent.com/Systematic-Index-Partners/sipQuant/main/docs/source/_static/logo.png" alt="SIP Global" width="120">
     </picture>
   </a>
 </p>
@@ -17,7 +17,7 @@
 <p align="center">
   <a href="https://pypi.org/project/sipQuant/"><img src="https://img.shields.io/pypi/v/sipQuant?color=193244&label=PyPI" alt="PyPI"></a>
   <a href="https://www.python.org/downloads/"><img src="https://img.shields.io/badge/python-3.10%2B-0063A8" alt="Python 3.10+"></a>
-  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-387630" alt="Apache-2.0"></a>
+  <a href="https://github.com/Systematic-Index-Partners/sipQuant/blob/main/LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-387630" alt="Apache-2.0"></a>
   <a href="https://sipquant.readthedocs.io/en/latest/"><img src="https://img.shields.io/badge/docs-readthedocs-C9A45C" alt="Docs"></a>
 </p>
 
