@@ -1,5 +1,5 @@
 """
-Tests for sipQuant.schema — data contract layer.
+Tests for sipQuant.schema, data contract layer.
 """
 import sys
 import os

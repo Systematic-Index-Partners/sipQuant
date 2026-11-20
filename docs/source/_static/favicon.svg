@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32">
+  <!-- Navy background -->
+  <rect width="32" height="32" rx="3" fill="#193244"/>
+  <!-- Top bar -->
+  <rect x="4" y="5" width="24" height="2" fill="#FFFFFF"/>
+  <!-- Bottom bar -->
+  <rect x="4" y="25" width="24" height="2" fill="#FFFFFF"/>
+  <!-- Three simplified integral-style S-curves using paths -->
+  <!-- Left integral -->
+  <path d="M12.8 10.6 C12.9 8.4 11.6 8.4 10.7 11 L9.3 21 C8.4 23.6 7.1 23.6 7.2 21.4"
+        fill="none" stroke="#FFFFFF" stroke-width="1.6"
+        stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Middle integral -->
+  <path d="M18.8 10.6 C18.9 8.4 17.6 8.4 16.7 11 L15.3 21 C14.4 23.6 13.1 23.6 13.2 21.4"
+        fill="none" stroke="#FFFFFF" stroke-width="1.6"
+        stroke-linecap="round" stroke-linejoin="round"/>
+  <!-- Right integral -->
+  <path d="M24.8 10.6 C24.9 8.4 23.6 8.4 22.7 11 L21.3 21 C20.4 23.6 19.1 23.6 19.2 21.4"
+        fill="none" stroke="#FFFFFF" stroke-width="1.6"
+        stroke-linecap="round" stroke-linejoin="round"/>
+</svg>

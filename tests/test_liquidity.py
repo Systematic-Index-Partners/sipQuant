@@ -5,9 +5,6 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
 import numpy as np
 import sipQuant as sq
 
-# ---------------------------------------------------------------------------
-# Helpers
-# ---------------------------------------------------------------------------
 
 def make_trade(date, price, volume, grade='hay_premium'):
     return sq.schema.TradeRecord(
@@ -30,10 +27,6 @@ def sample_volumes(n=252, seed=0):
     np.random.seed(seed)
     return np.abs(np.random.normal(1000.0, 200.0, n)) + 100.0
 
-
-# ---------------------------------------------------------------------------
-# liquidityAdjustedVar
-# ---------------------------------------------------------------------------
 
 def test_lvar_geq_var():
     """LVAR must be greater than or equal to standard VaR."""
@@ -80,10 +73,6 @@ def test_lvar_liquid_market_tighter_spread():
     )
 
 
-# ---------------------------------------------------------------------------
-# marketImpact
-# ---------------------------------------------------------------------------
-
 def test_marketImpact_positive():
     """totalImpact must be positive for a non-zero trade."""
     result = sq.liquidity.marketImpact(tradeSize=1000, adv=10000)
@@ -128,10 +117,6 @@ def test_marketImpact_impactBps():
         "impactBps must equal totalImpact * 10000"
     )
 
-
-# ---------------------------------------------------------------------------
-# optimalExecution
-# ---------------------------------------------------------------------------
 
 def test_optimalExecution_schedule_sums_to_total():
     """The execution schedule must sum to totalShares."""
@@ -183,10 +168,6 @@ def test_optimalExecution_schedule_non_negative():
     )
 
 
-# ---------------------------------------------------------------------------
-# thinMarketScore
-# ---------------------------------------------------------------------------
-
 def test_thinMarketScore_in_range():
     """Score must be in [0, 1]."""
     trades = [make_trade(f'2026-01-{i:02d}', 250.0 + i, 10.0 + i)
@@ -226,10 +207,6 @@ def test_thinMarketScore_stable_prices_higher_score():
         "Stable prices should produce a higher liquidity score"
     )
 
-
-# ---------------------------------------------------------------------------
-# concentrationRisk
-# ---------------------------------------------------------------------------
 
 def test_concentrationRisk_hhi_range():
     """HHI must be in (0, 1] for non-zero positions."""
@@ -281,10 +258,6 @@ def test_concentrationRisk_participation_rates():
     expected = positions / volumes
     np.testing.assert_allclose(result['participationRates'], expected, rtol=1e-9)
 
-
-# ---------------------------------------------------------------------------
-# optimalLiquidation
-# ---------------------------------------------------------------------------
 
 def test_optimalLiquidation_estimated_slippage_positive():
     """estimatedSlippage must be positive for a non-zero position."""

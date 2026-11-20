@@ -1,3 +1,4 @@
+import hashlib
 import sys
 import os
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
@@ -125,15 +126,15 @@ def test_auditTrail_returns_checksum():
     assert 'checksum' in result, "Missing 'checksum' key in auditTrail result"
 
 
-def test_auditTrail_checksum_is_int():
-    """Checksum must be an integer."""
+def test_auditTrail_checksum_is_sha256():
+    """Checksum must be the SHA-256 hex digest of indexValue and version."""
     trades = make_trades()
     spec = make_index_spec()
     calc = sq.index.calculateIndex(trades, spec, calculationDate='2026-01-10')
     result = sq.index.auditTrail(calc, spec)
-    assert isinstance(result['checksum'], int), (
-        f"Expected int checksum, got {type(result['checksum'])}"
-    )
+    expected = hashlib.sha256((str(calc['indexValue']) + str(spec['version'])).encode('utf-8')).hexdigest()
+    assert result['checksum'] == expected, "Checksum must be SHA-256 of indexValue and version"
+    assert len(result['checksum']) == 64
 
 
 def test_auditTrail_index_value_preserved():

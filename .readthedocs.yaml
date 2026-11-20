@@ -13,4 +13,4 @@ python:
 
 sphinx:
   configuration: docs/source/conf.py
-  builder: html  # RTD will automatically use $READTHEDOCS_OUTPUT/html
+  builder: html

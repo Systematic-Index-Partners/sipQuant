@@ -1,5 +1,5 @@
 """
-Tests for sipQuant.options — option pricing models.
+Tests for sipQuant.options, option pricing models.
 """
 import sys
 import os
@@ -57,7 +57,6 @@ class TestBlackScholes:
         assert res['delta'] > 0.95
 
     def test_known_price(self):
-        # Classic result: BS(100,100,1,0.05,0.2) ≈ 10.45 call
         res = sq.options.blackScholes(100, 100, 1.0, 0.05, 0.2, q=0.0, optType='call')
         assert abs(res['price'] - 10.45) < 0.1
 

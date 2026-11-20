@@ -1,275 +1,163 @@
-# sipQuant
+<p align="center">
+  <a href="https://sipglobally.com/">
+    <picture>
+      <source media="(prefers-color-scheme: dark)" srcset="docs/source/_static/logo-light.png">
+      <img src="docs/source/_static/logo.png" alt="SIP Global" width="120">
+    </picture>
+  </a>
+</p>
 
-**Quantitative library for physically-settled commodity markets.**
+<h1 align="center">sipQuant</h1>
 
-[![PyPI](https://img.shields.io/badge/PyPI-sipQuant-blue)](https://pypi.org/project/sipQuant/)
-[![License: GPL v3](https://img.shields.io/badge/License-GPLv3-blue.svg)](https://www.gnu.org/licenses/gpl-3.0)
-[![Python 3.10+](https://img.shields.io/badge/python-3.10+-blue.svg)](https://www.python.org/downloads/)
-[![Docs](https://readthedocs.org/projects/sipquant/badge/?version=latest)](https://sipquant.readthedocs.io/en/latest/)
+<p align="center">
+  <b>The Python toolkit for SIP Global benchmark data.</b><br>
+  The reference price for specialty commodities, in your research, valuation and risk stack.
+</p>
 
----
-
-## About
-
-sipQuant is a pure-NumPy quantitative stack for building, maintaining, and trading against physically-settled commodity price indices in thin, opaque markets. It covers the full pipeline from raw trade data to OTC structured products.
-
-It is the internal quantitative infrastructure of SIP Global, open-sourced under GPL-3.0. All mathematics are implemented in pure NumPy.
-
-## About SIP Global
-
-Systematic Index Partners (SIP Global) brings liquidity to overlooked markets that move the world. We apply systematic rigour and modern trading standards to create transparent pricing, real liquidity, and durable market function in physically-settled commodity markets.
-
-*Tota Ad Manum.*
-
-[Visit SIP Global](https://sipglobally.com/)
+<p align="center">
+  <a href="https://pypi.org/project/sipQuant/"><img src="https://img.shields.io/pypi/v/sipQuant?color=193244&label=PyPI" alt="PyPI"></a>
+  <a href="https://www.python.org/downloads/"><img src="https://img.shields.io/badge/python-3.10%2B-0063A8" alt="Python 3.10+"></a>
+  <a href="LICENSE"><img src="https://img.shields.io/badge/license-Apache--2.0-387630" alt="Apache-2.0"></a>
+  <a href="https://sipquant.readthedocs.io/en/latest/"><img src="https://img.shields.io/badge/docs-readthedocs-C9A45C" alt="Docs"></a>
+</p>
 
 ---
 
-## Installation
+SIP Global publishes one global standard for physical specialty commodities: the **SIP Indices**, daily reference prices across markets and commodities worldwide, with history back to June 1988. sipQuant is the official client. It pulls every index from the SIP Global API as a typed series and carries it through pricing, structured products, risk, portfolio construction and physical trade logistics.
+
+- **One dependency.** Pure NumPy and the Python standard library. Nothing to audit beyond `numpy`.
+- **Built for desks.** Option and structured product pricing, VaR and stress testing, OTC book management and index governance in one package.
+- **Physical first.** Basis, grade and freight differentials, container loads, landed cost, Incoterms and HS codes sit next to the quant tools.
+- **AI ready.** A local MCP server lets Claude, Cursor and other assistants query SIP data and run the toolkit.
+
+## Install
 
 ```bash
 pip install sipQuant
 ```
 
-Requires Python 3.10+ and NumPy 1.23+. No other dependencies.
+Python 3.10 or later. The MCP server is an optional extra: `pip install "sipQuant[mcp]"`.
 
----
+## Quickstart
 
-## Quick Start
+Data access requires a SIP Global API key. Set it once:
 
-The full SIP pricing pipeline in one block:
+```bash
+export SIP_API_KEY=your_key
+```
+
+Plans and keys: [sipglobally.com/data](https://sipglobally.com/data/).
 
 ```python
-import sipQuant as sq
 import numpy as np
+import sipQuant as sq
 
-# 1. Ingest a physical trade
-trade = sq.schema.TradeRecord(
-    date='2026-03-14',
-    price=187.50,
-    volume=500.0,
-    grade='premium_bale_14pct_moisture',
-    origin='lethbridge_ab',
-    destination='red_deer_ab',
-    counterpartyId='CP_ANON_004',
-)
-assert sq.schema.validate(trade) == []
+indices = sq.data.catalog()
+ps = sq.data.fetch('US_VAN_TL', start='2020-01-01')
+r = np.diff(np.log(ps['values']))
 
-# 2. Decompose price seasonality (weekly hay prices)
-prices = np.array([182.0, 184.5, 187.0, 189.0, 185.5, 183.0, 186.5])
-decomp = sq.commodity.seasonality(np.arange(7), prices, period=52)
-
-# 3. Build a local forward curve
-fwd = sq.commodity.localForwardCurve(
-    spotPrice=187.50,
-    tenor=np.array([0.0, 0.25, 0.50, 0.75, 1.0]),
-    r=0.046,
-    convYield=0.028,
-    storageCost=0.020,
-    basisAdjustment=-2.50,
-)
-curve = sq.schema.ForwardCurve(
-    tenors=fwd['tenors'],
-    prices=fwd['forwards'],
-    baseDate='2026-03-14',
-    market='alberta_hay_premium',
-)
-
-# 4. Price a commodity swap against the index curve
-swap = sq.otc.commoditySwap(
-    fixedPrice=190.0,
-    indexCurve=curve['prices'],
-    notional=1000.0,
-    schedule=curve['tenors'],
-    r=0.046,
-)
-print(f"Swap NPV: ${swap['npv']:,.2f}")
-
-# 5. Calculate an IOSCO-aligned index
-spec = sq.schema.IndexSpec(
-    name='SIP-AHI-001',
-    version='1.0',
-    constituents=['premium_bale_14pct_moisture', 'feed_grade'],
-    weightsMethod='volume',
-    rollRule='monthly_last_business_day',
-    effectiveDate='2026-01-01',
-)
-result = sq.index.calculateIndex([trade], spec, '2026-03-14')
-audit  = sq.index.auditTrail(result, spec)
-print(f"Index value: {result['indexValue']:.2f}  Checksum: {audit['checksum']}")
+sq.risk.var(r, alpha=0.05, method='historical')
+sq.risk.rollingVol(r, window=21)
+sq.fit.fitOU(ps['values'], dt=1/252)
 ```
 
----
+Every series arrives as a validated `sq.schema.PriceSeries` (dates as `datetime64[D]`, values as `float64`). API errors raise `sq.data.SIPAPIError` with `status`, `message` and, on a 429, `retry_after`.
 
-## Design Philosophy
+## Structured products
 
-- **Pure NumPy** — all mathematics implemented without pandas, scipy, or statsmodels
-- **Vectorised operations** — performance-first for simulation-heavy workflows
-- **Schema-validated inputs** — every function accepts validated dict objects from `sipQuant.schema`
-- **Lightweight outputs** — all functions return plain dicts or NumPy arrays; convert to DataFrame as needed
-- **Production-ready** — IOSCO-aligned audit trail, restatement procedures, and margin estimation built in
-
----
-
-## Module Reference
-
-### Core Commodity Stack
-
-#### `schema` — Data Contract Layer
-
-The foundation of sipQuant. Every pricing, risk, and index function accepts schema objects.
-
-| Object | Purpose |
-|---|---|
-| `PriceSeries` | Regular price time series (broker quotes, exchange settlements) |
-| `SparsePriceSeries` | Irregular physical trade observations (thin/weekly markets) |
-| `TradeRecord` | Single physical trade (price, volume, grade, origin, destination) |
-| `QuoteSheet` | OTC broker quote with bid/ask/mid and tenor |
-| `ForwardCurve` | Forward curve for pricing and hedging |
-| `OTCPosition` | Live OTC position for dealer book aggregation |
-| `IndexSpec` | Immutable index methodology specification |
-| `validate()` | Universal validation — returns list of error strings |
-
-#### `commodity` — Physical Pricing Primitives
-
-| Function | Use Case |
-|---|---|
-| `seasonality()` | STL-like decomposition: trend + seasonal + residual |
-| `convenienceYield()` | Implied convenience yield from spot/futures pair |
-| `basis()` | Local cash price minus benchmark reference |
-| `gradeAdjustment()` | Quality-adjusted price from grade factor dict |
-| `transportDifferential()` | Delivered price including logistics costs |
-| `localForwardCurve()` | Forward curve from spot, carry, and convenience yield |
-| `rollingRollCost()` | Roll cost estimated from forward curve shape |
-
-#### `index` — IOSCO-Aligned Index Infrastructure
-
-| Function | Use Case |
-|---|---|
-| `calculateIndex()` | VWAP-weighted index value from trade records |
-| `auditTrail()` | IOSCO-aligned audit record with checksum |
-| `restatement()` | Documented index correction procedure |
-| `rollSchedule()` | Roll date generation (monthly/weekly/quarterly) |
-| `proxyRegression()` | OLS or Huber regression for sparse-market proxy values |
-| `backtestIndex()` | Historical index values, returns, volatility, drawdown |
-
-#### `otc` — OTC Instrument Pricing
-
-| Function | Use Case |
-|---|---|
-| `commoditySwap()` | Fixed-float commodity swap NPV and Greeks |
-| `asianSwap()` | Arithmetic average price swap NPV |
-| `collar()` | Long cap + short floor (buyer protection) |
-| `physicalForward()` | PV of a physically-settled forward contract |
-| `swaption()` | Black's formula swaption on forward swap rate |
-| `asianOption()` | Monte Carlo Asian option with antithetic variates |
-
-#### `book` — Dealer Book Management
-
-| Function | Use Case |
-|---|---|
-| `netGreeks()` | Aggregate Greeks across all positions |
-| `hedgeRatios()` | Delta-hedge units to flatten book delta |
-| `pnlAttribution()` | Taylor expansion P&L decomposition |
-| `scenarioShock()` | Pre-event scenario analysis (WASDE, weather, quota) |
-| `bookSummary()` | Position summary by instrument type |
-| `marginEstimate()` | Initial and variation margin estimation |
-
-#### `liquidity` — Thin-Market Risk
-
-| Function | Use Case |
-|---|---|
-| `liquidityAdjustedVar()` | LVAR following Bangia et al. |
-| `marketImpact()` | Almgren-Chriss permanent + temporary impact |
-| `optimalExecution()` | AC optimal liquidation schedule |
-| `thinMarketScore()` | Liquidity score [0,1] for market quality assessment |
-| `concentrationRisk()` | HHI position concentration |
-| `optimalLiquidation()` | TWAP/VWAP cost estimation |
-
----
-
-### Quantitative Toolkit
-
-#### `sim` — Price Process Simulation
-
-`gbm`, `ou`, `levyOu`, `ar1`, `arma`, `markovSwitching`, `arch`, `garch`, `heston`, `cir`, `vasicek`, `poisson`, `compoundPoisson`, `simulate`
-
-#### `fit` — Model Calibration
-
-`fitGbm`, `fitOu`, `fitLevyOU`, `fitAr1`, `fitArma`, `fitGarch`, `fitHeston`, `fitCir`, `fitVasicek`, `fitJumpDiffusion`, `fitCopula`, `fitDistributions`, `aic`, `bic`
-
-#### `options` — Option Pricing
-
-`blackScholes`, `binomial`, `trinomial`, `asian`, `binary`, `spread`, `barrier`, `simulate`, `impliedVol`, `buildForwardCurve`, `bootstrapCurve`
-
-#### `econometrics` — Statistical Testing
-
-`ols`, `whiteTest`, `breuschPaganTest`, `durbinWatson`, `ljungBox`, `adfTest`, `kpssTest`, `grangerCausality`
-
-#### `bootstrap` — Curve & Surface Construction
-
-`curve`, `surface`, `zeroRateCurve`, `forwardCurve`, `discountCurve`, `yieldCurve`, `volSurface`, `creditCurve`, `fxForwardCurve`, `inflationCurve`
-
----
-
-### Portfolio & Risk
-
-#### `portfolio` — Portfolio Optimisation
-
-`blackLitterman`, `meanVariance`, `minVariance`, `riskParity`, `equalWeight`, `maxDiversification`, `tangency`, `maxSharpe`, `efficientFrontier`, `hierarchicalRiskParity`, `minCvar`
-
-#### `risk` — Risk Metrics
-
-`parametricVar`, `historicalVar`, `parametricCvar`, `historicalCvar`, `expectedShortfall`, `drawdown`, `maxDrawdownDuration`, `calmarRatio`, `sharpeRatio`, `sortinoRatio`, `omegaRatio`, `treynorRatio`, `informationRatio`, `modifiedVar`, `hillTailIndex`, `beta`, `downsideDeviation`, `ulcerIndex`, `painIndex`, `tailRatio`, `capturRatio`, `stabilityRatio`
-
-#### `distributions` — Distribution Fitting
-
-`fitNormal`, `fitLognormal`, `fitExponential`, `fitGamma`, `fitBeta`, `fitT`, `fitMixture`, `moments`, `ksTest`, `adTest`, `klDivergence`, `jsDivergence`, `quantile`, `qqPlot`
-
-#### `dimension` — Dimensionality Reduction
-
-`pca`, `lda`, `tsne`, `ica`, `nmf`, `kernelPca`, `mds`, `isomap`
-
-#### `factor` — Factor Models
-
-`famaFrench3`, `carhart4`, `apt`, `capm`, `estimateBeta`, `estimateFactorLoading`, `rollingBeta`, `pcaFactors`, `factorMimicking`, `jensenAlpha`, `treynorMazuy`, `multifactor`
-
-#### `ml` — Machine Learning
-
-`regressionTree`, `decisionTree`, `predictTree`, `isolationForest`, `anomalyScore`, `kmeans`, `knn`, `naiveBayes`, `randomForest`, `gradientBoosting`, `pca`, `lda`, `logisticRegression`
-
----
-
-## Converting to Pandas or Polars
-
-All functions return NumPy arrays or dicts. Convert as needed:
+Price the hedges producers and consumers actually trade, straight off a SIP Index.
 
 ```python
-import pandas as pd
-import polars as pl
-from sipQuant import sim
+spot, vol = ps['values'][-1], float(np.std(r) * np.sqrt(252))
 
-paths = sim.gbm(mu=0.1, sigma=0.2, nSteps=252, nSims=100)
-df_pandas = pd.DataFrame(paths.T, columns=[f'sim_{i}' for i in range(100)])
-df_polars = pl.DataFrame(paths.T)
+sq.pricing.structured.threeWayCollar(S=spot, putBuyStrike=0.95 * spot, putSellStrike=0.85 * spot,
+                                     callSellStrike=1.12 * spot, T=0.5, r=0.04, sigma=vol)
+sq.pricing.structured.participatingForward(F=spot, K=0.97 * spot, T=0.5, r=0.04, sigma=vol,
+                                           participation=0.5)
+sq.pricing.structured.accumulator(S=spot, K=0.92 * spot, knockOut=1.08 * spot, T=0.5, r=0.04,
+                                  sigma=vol, qtyPerFix=100, nFixings=26, seed=7)
 ```
 
----
+Also in the package: knock-out forwards, collared swaps, commodity swaps and swaptions, Asian, barrier, spread and Monte Carlo options, and forward curve bootstrapping.
+
+## Risk management
+
+```python
+sq.risk.cvar(r, alpha=0.01)
+sq.risk.maxDrawdown(ps['values'])
+sq.risk.stressTest(positions=[5e6, -2e6], shocks=[[-0.25, -0.20], [0.15, 0.10]])
+```
+
+Historical, parametric and Cornish-Fisher VaR, CVaR, component and marginal VaR, stress scenarios, drawdown, Sortino, Calmar, tracking error and tail index. Liquidity adjusted VaR, market impact and optimal liquidation live in `sq.trading.liquidity`.
+
+## Physical trade
+
+```python
+load = sq.physical.containers.loadContainer(120, 100, 120, 600, container='40hc')
+cost = sq.physical.landed.landedCost(price=240, qty=load['netKg'] / 1000,
+                                     freight=2800, insurance=60, dutyPct=0, vatPct=5)
+```
+
+The calculators published at [sipglobally.com/tools](https://sipglobally.com/tools/), ported to code: container loading, landed cost, unit conversion, HS code lookup, the spec catalog and Incoterms 2020.
+
+## Package map
+
+| Area | Contents |
+| --- | --- |
+| `sq.data` | SIP Global API client: `catalog`, `fetch`, `SIPAPIError`. |
+| `sq.schema` | Validated containers: `PriceSeries`, `SparsePriceSeries`, `TradeRecord`, `QuoteSheet`, `ForwardCurve`, `OTCPosition`, `IndexSpec`. |
+| `sq.pricing.options` | Black-Scholes, binomial, trinomial, implied vol, Kirk spread, barrier, Asian, Monte Carlo. |
+| `sq.pricing.structured` | Three-way collar, participating forward, knock-out forward, collared swap, accumulator. |
+| `sq.pricing.bootstrap` | Forward, convenience yield, discount, zero and spread curves, vol surface. |
+| `sq.risk` | VaR, CVaR, component and marginal VaR, stress tests, drawdown, performance ratios, tail index. |
+| `sq.portfolio` | Mean-variance, efficient frontier, risk parity, HRP, Black-Litterman, max Sharpe, min CVaR. |
+| `sq.trading` | OTC instruments (`otc`), dealer book (`book`), liquidity (`liquidity`), order vocabulary (`orders`). |
+| `sq.quant` | Econometrics, state space, factors, ML, fitting, distributions, simulation, dimensionality reduction. |
+| `sq.physical` | Basis and differentials, units, containers, landed cost, Incoterms, HS codes, spec catalog. |
+| `sq.index` | Index calculation, audit trail, restatement, roll schedule, proxy regression, backtest. |
+
+Every 1.x import path (`sq.options`, `sq.otc`, `sq.fit`, `sipQuant.commodity` and the rest) still resolves.
+
+## MCP server
+
+SIP Global runs a hosted MCP server for AI assistants. Connect it from Claude Code:
+
+```bash
+claude mcp add --transport http sip https://api.sipglobally.com/mcp --header "Authorization: Bearer $SIP_API_KEY"
+```
+
+It serves `list_indices`, `get_index_history`, `get_index_summary`, `search_markets` and `get_commodity_profile`. To add the sipQuant calculators and quant tools, run the local server as well:
+
+```bash
+pip install "sipQuant[mcp]"
+claude mcp add sip-local -e SIP_API_KEY=$SIP_API_KEY -- sipquant-mcp
+```
+
+Setup for Claude Desktop and Cursor, and the full tool list, are in the [docs](https://sipquant.readthedocs.io/en/latest/mcp.html).
+
+## Data plans
+
+| Plan | Price | Rate limit |
+| --- | --- | --- |
+| Individual | \$6,000 per year (\$600 per month) | 60 requests per minute |
+| Enterprise | By contract | 1,200 requests per minute |
+
+SIP data is licensed for research, valuation and settlement. Details at [sipglobally.com/data](https://sipglobally.com/data/).
 
 ## Documentation
 
-Full documentation: [sipquant.readthedocs.io](https://sipquant.readthedocs.io/en/latest/)
+Guides, worked examples and the full API reference: [sipquant.readthedocs.io](https://sipquant.readthedocs.io/en/latest/).
 
----
+## About SIP Global
+
+SIP Global (Systematic Index Partners Ltd.) is a physical commodity trading and brokerage company headquartered in Calgary, Alberta, trading worldwide. It publishes the SIP Indices, the reference prices for specialty commodities, and brings systematic rigour, transparent pricing and real liquidity to physically settled markets.
+
+*Tota Ad Manum.*
+
+[sipglobally.com](https://sipglobally.com/)
 
 ## License
 
-This project is licensed under **GPL-3.0**. See [LICENSE](LICENSE) for details.
-
----
-
-## Contact
-
-For inquiries: [packages@sipglobally.com](mailto:packages@sipglobally.com)
-
-Brayden Boyko — [brayden@sipglobally.com](mailto:brayden@sipglobally.com)
+Apache-2.0. © 2026 Systematic Index Partners Ltd. Contact: 
++ brayden@sipglobally.com 
++ mitch@sipglobally.com

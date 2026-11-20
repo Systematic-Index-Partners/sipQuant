@@ -9,10 +9,6 @@ import numpy as np
 import sipQuant as sq
 
 
-# ---------------------------------------------------------------------------
-# forwardCurve
-# ---------------------------------------------------------------------------
-
 def test_forwardCurve_forwards_positive():
     tenors = np.array([0.25, 0.5, 1.0, 2.0])
     rates = np.array([0.03, 0.032, 0.035, 0.038])
@@ -51,10 +47,6 @@ def test_forwardCurve_zero_storage_equals_basic():
     np.testing.assert_allclose(r1['forwards'], r2['forwards'], rtol=1e-10)
 
 
-# ---------------------------------------------------------------------------
-# discountCurve
-# ---------------------------------------------------------------------------
-
 def test_discountCurve_factors_in_unit_interval():
     tenors = np.array([0.5, 1.0, 2.0, 5.0, 10.0])
     rates = np.array([0.02, 0.025, 0.03, 0.035, 0.04])
@@ -89,10 +81,6 @@ def test_discountCurve_longer_tenor_lower_df():
     dfs = result['discountFactors']
     assert dfs[0] > dfs[1] > dfs[2]
 
-
-# ---------------------------------------------------------------------------
-# volSurface
-# ---------------------------------------------------------------------------
 
 def test_volSurface_vols_shape():
     strikes = np.array([90.0, 100.0, 110.0])
@@ -131,10 +119,6 @@ def test_volSurface_keys():
         assert key in result
 
 
-# ---------------------------------------------------------------------------
-# interpVol
-# ---------------------------------------------------------------------------
-
 def _buildSurface():
     strikes = np.array([90.0, 100.0, 110.0])
     tenors = np.array([0.25, 0.5, 1.0])
@@ -154,24 +138,17 @@ def test_interpVol_finite():
 
 def test_interpVol_at_grid_point():
     surface = _buildSurface()
-    # At an exact grid point, should return the grid value.
     result = sq.bootstrap.interpVol(surface, strike=100.0, tenor=0.5)
     assert abs(result - 0.19) < 1e-8
 
 
 def test_interpVol_between_strikes():
     surface = _buildSurface()
-    # Between strikes, should be between adjacent values.
     v1 = sq.bootstrap.interpVol(surface, strike=90.0, tenor=0.5)
     v2 = sq.bootstrap.interpVol(surface, strike=110.0, tenor=0.5)
     vmid = sq.bootstrap.interpVol(surface, strike=100.0, tenor=0.5)
-    # vmid should be a finite value in a reasonable vol range
     assert 0.0 < vmid < 1.0
 
-
-# ---------------------------------------------------------------------------
-# convenienceYieldCurve
-# ---------------------------------------------------------------------------
 
 def test_convenienceYieldCurve_returns_dict():
     tenors = np.array([0.25, 0.5, 1.0])
@@ -195,10 +172,6 @@ def test_convenienceYieldCurve_finite():
     result = sq.bootstrap.convenienceYieldCurve(100.0, futures, tenors, 0.03)
     assert np.all(np.isfinite(result['convenienceYields']))
 
-
-# ---------------------------------------------------------------------------
-# bootstrapZeroCurve
-# ---------------------------------------------------------------------------
 
 def test_bootstrapZeroCurve_zero_rates_positive():
     maturities = np.array([1.0, 2.0, 3.0, 5.0])
@@ -226,10 +199,6 @@ def test_bootstrapZeroCurve_length():
     result = sq.bootstrap.bootstrapZeroCurve(maturities, [0.03, 0.035, 0.04])
     assert len(result['zeroRates']) == 3
 
-
-# ---------------------------------------------------------------------------
-# spreadCurve
-# ---------------------------------------------------------------------------
 
 def test_spreadCurve_adjusted_equals_base_plus_spread():
     tenors = np.array([1.0, 2.0, 5.0])

@@ -5,9 +5,6 @@ sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
 import numpy as np
 import sipQuant as sq
 
-# ---------------------------------------------------------------------------
-# Helpers
-# ---------------------------------------------------------------------------
 
 def make_pos(delta=0.5, notional=100.0, direction='buy', instrument='commodity_swap'):
     """Create a test OTCPosition dict."""
@@ -27,10 +24,6 @@ def make_pos(delta=0.5, notional=100.0, direction='buy', instrument='commodity_s
         },
     )
 
-
-# ---------------------------------------------------------------------------
-# netGreeks
-# ---------------------------------------------------------------------------
 
 def test_netGreeks_sums_delta():
     """Two buy positions with the same delta sum to double the contribution."""
@@ -69,10 +62,6 @@ def test_netGreeks_empty_book():
         assert result[key] == 0.0, f"Expected 0 for '{key}' on empty book"
 
 
-# ---------------------------------------------------------------------------
-# hedgeRatios
-# ---------------------------------------------------------------------------
-
 def test_hedgeRatios_basic():
     """hedgeUnits ≈ -netDelta / hedgeInstrumentDelta."""
     pos = make_pos(delta=0.5, notional=200.0, direction='buy')
@@ -103,10 +92,6 @@ def test_hedgeRatios_residual_is_small():
         f"residualDelta {result['residualDelta']} unexpectedly large"
     )
 
-
-# ---------------------------------------------------------------------------
-# pnlAttribution
-# ---------------------------------------------------------------------------
 
 def test_pnlAttribution_delta_component():
     """Delta P&L = netDelta * dS (no gamma, vega, theta)."""
@@ -158,10 +143,6 @@ def test_pnlAttribution_totalByPosition_shape():
     )
 
 
-# ---------------------------------------------------------------------------
-# scenarioShock
-# ---------------------------------------------------------------------------
-
 def test_scenarioShock_returns_list():
     """scenarioResults must be a list with one entry per scenario."""
     positions = [make_pos(), make_pos(delta=0.3)]
@@ -197,13 +178,8 @@ def test_scenarioShock_negative_price_shock():
         [{'name': 'down', 'priceShock': -5.0, 'volShock': 0.0}],
     )
     pnl = result['scenarioResults'][0]['pnl']
-    # Delta contribution: 0.5 * 100 * (-5) = -250; gamma: 0.5*0.01*100*25 = 12.5
     assert pnl < 0, f"Expected negative P&L for price drop, got {pnl}"
 
-
-# ---------------------------------------------------------------------------
-# bookSummary
-# ---------------------------------------------------------------------------
 
 def test_bookSummary_total_notional():
     """totalNotional must equal sum of all position notionals."""
@@ -252,10 +228,6 @@ def test_bookSummary_by_instrument():
     assert abs(result['byInstrument']['collar'] - 200.0) < 1e-9
 
 
-# ---------------------------------------------------------------------------
-# marginEstimate
-# ---------------------------------------------------------------------------
-
 def test_marginEstimate_positive():
     """totalMargin must be strictly positive for a non-trivial position."""
     pos = make_pos(delta=0.5, notional=1000.0)
@@ -293,7 +265,6 @@ def test_marginEstimate_custom_rates():
 
 
 if __name__ == '__main__':
-    # Simple runner for manual execution without pytest
     import traceback
     tests = [v for k, v in list(globals().items()) if k.startswith('test_')]
     passed = 0

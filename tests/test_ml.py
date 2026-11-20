@@ -134,7 +134,7 @@ class TestRandomForest:
         forest = sq.ml.randomForest(X, y, nTrees=30, maxDepth=3, seed=0)
         mse_tree = float(np.mean((tree['predict'](Xtest) - ytest) ** 2))
         mse_forest = float(np.mean((forest['predict'](Xtest) - ytest) ** 2))
-        # Forest should generally do better — allow small tolerance
+        # Forest should generally do better: allow small tolerance
         assert mse_forest <= mse_tree * 2.0  # loose bound
 
 

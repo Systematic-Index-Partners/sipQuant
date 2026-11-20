@@ -260,3 +260,20 @@ def test_trackingError_keys():
     result = sq.risk.trackingError(portfolio, benchmark)
     for key in ('trackingError', 'informationRatio', 'activeReturns'):
         assert key in result
+
+
+def test_component_var_sums_to_portfolio_var():
+    rng = np.random.default_rng(3)
+    rets = rng.normal(0.0005, 0.01, (500, 3)) @ np.array([[1, .3, 0], [0, 1, .2], [0, 0, 1.]])
+    w = np.array([0.5, 0.3, 0.2])
+    r = sq.risk.componentVar(w, rets, alpha=0.05)
+    assert abs(r['componentVar'].sum() - r['var']) < 1e-12
+    assert abs(r['pctContribution'].sum() - 1.0) < 1e-12
+    assert abs(r['var'] - sq.risk.portfolioVar(w, rets, method='parametric')['var']) < 1e-9
+
+
+def test_stress_test_scenarios():
+    r = sq.risk.stressTest([100.0, -50.0], [[-0.1, 0.0], [0.0, 0.2], [-0.2, -0.1]])
+    assert np.allclose(r['pnl'], [-10.0, -10.0, -15.0])
+    assert r['worstScenario'] == 2 and abs(r['worstPnl'] + 15.0) < 1e-9
+    assert sq.risk.stressTest([100.0], [-0.3])['pnl'][0] == -30.0

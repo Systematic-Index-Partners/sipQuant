@@ -1,22 +1,27 @@
 [build-system]
-requires = ["setuptools>=61.0", "wheel"]
+requires = ["setuptools>=77"]
 build-backend = "setuptools.build_meta"
 
 [project]
 name = "sipQuant"
-version = "1.0.0"
+version = "2.0.0"
 authors = [
   { name="SIP Global", email="packages@sipglobally.com" }
 ]
-description = "Quantitative library for physically-settled commodity markets."
+description = "The Python toolkit for SIP Global benchmark data: index API client, pricing, structured products, risk and physical trade logistics."
 readme = "README.md"
 requires-python = ">=3.10"
-license = "GPL-3.0-only"
+license = "Apache-2.0"
 dependencies = [
     "numpy>=1.23"
 ]
+keywords = ["commodities", "benchmark", "index", "quant", "derivatives", "structured-products", "risk", "trade", "logistics", "mcp"]
 classifiers = [
     "Programming Language :: Python :: 3",
+    "Programming Language :: Python :: 3.10",
+    "Programming Language :: Python :: 3.11",
+    "Programming Language :: Python :: 3.12",
+    "Programming Language :: Python :: 3.13",
     "Operating System :: OS Independent",
     "Development Status :: 5 - Production/Stable",
     "Intended Audience :: Financial and Insurance Industry",
@@ -24,7 +29,15 @@ classifiers = [
     "Topic :: Scientific/Engineering :: Mathematics",
 ]
 
+[project.optional-dependencies]
+mcp = ["mcp>=1.2,<2"]
+
+[project.scripts]
+sipquant-mcp = "sipQuant.mcp:main"
+
 [project.urls]
+"SIP Global" = "https://sipglobally.com"
+"Data plans" = "https://sipglobally.com/data/"
 Homepage = "https://github.com/Systematic-Index-Partners/sipQuant"
 Documentation = "https://sipquant.readthedocs.io/en/latest/"
 "Bug Tracker" = "https://github.com/Systematic-Index-Partners/sipQuant/issues"
@@ -32,6 +45,10 @@ Documentation = "https://sipquant.readthedocs.io/en/latest/"
 [tool.setuptools.packages.find]
 where = ["."]
 include = ["sipQuant*"]
+
+[tool.setuptools.package-data]
+"sipQuant.physical" = ["*.json"]
+"sipQuant.trading" = ["*.json"]
 
 [tool.pytest.ini_options]
 testpaths = ["tests"]

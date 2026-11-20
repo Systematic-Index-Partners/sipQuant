@@ -1,60 +1,74 @@
 """
-sipQuant — Quantitative library for physically-settled commodity markets.
-SIP Global (Systematic Index Partners)
+sipQuant: the Python toolkit for SIP Global benchmark data.
 
-Pure NumPy. No pandas, scipy, or external dependencies.
+SIP Global (Systematic Index Partners Ltd.) publishes the reference prices for
+physical specialty commodities. sipQuant pulls every SIP Index from the API as
+a typed series and carries it through pricing, structured products, risk,
+portfolio construction and physical trade logistics. Pure NumPy and the
+Python standard library.
 
-Modules
--------
-schema      : Data contract layer — validated input containers.
-options     : Option pricing: Black-Scholes, binomial, trinomial, barrier, spread, Monte Carlo.
-econometrics: OLS, robust regression, stationarity tests, structural break tests.
-sim         : Price process simulation: GBM, OU, Lévy-OU, GARCH, Heston, ARMA.
-fit         : Model calibration: OU, Lévy-OU, GARCH, Heston, copula, distribution fitting.
-statespace  : State-space estimation: Kalman local level, MLE, partial pooling.
-bootstrap   : Curve and surface construction: forward curves, discount curves, vol surfaces.
-portfolio   : Portfolio optimisation: mean-variance, HRP, risk parity, Black-Litterman.
-risk        : Risk metrics: VaR, CVaR, drawdown, Sortino, Calmar, Hill estimator.
-distributions: Distribution fitting: normal, lognormal, t, gamma, copulas.
-dimension   : Dimensionality reduction: PCA, kernel PCA, t-SNE, ICA.
-factor      : Factor models: CAPM, rolling beta, PCA factors.
-ml          : Machine learning: regression trees, random forest, gradient boosting, k-means.
-commodity   : Physical commodity pricing: seasonality, convenience yield, basis, grade adjustment.
-otc         : OTC instrument pricing: swaps, Asian swaps, collars, physical forwards, swaptions.
-book        : Dealer book: net Greeks, hedge ratios, P&L attribution, scenario shocks.
-index       : Index construction, calculation, audit trail, IOSCO-aligned methodology.
-liquidity   : Thin-market risk: liquidity-adjusted VaR, market impact, optimal execution.
-
-Usage
+Areas
 -----
-import sipQuant as sq
+data      : SIP Global REST API client: index catalog and price history.
+schema    : Validated data containers (PriceSeries, ForwardCurve, TradeRecord, ...).
+pricing   : Options, curve bootstrapping and structured products.
+risk      : VaR, CVaR, component VaR, stress tests, drawdown and ratios.
+portfolio : Mean-variance, HRP, risk parity and Black-Litterman.
+trading   : OTC instruments, dealer book, liquidity and order vocabulary.
+quant     : Econometrics, state space, factors, ML, fitting, distributions,
+            simulation and dimensionality reduction.
+physical  : Commodity pricing, units, containers, landed cost, Incoterms,
+            HS codes and the spec catalog.
+index     : Index construction, calculation, audit trail and methodology.
 
-# Namespaced access
-result = sq.options.blackScholes(S=100, K=100, T=1, r=0.05, sigma=0.2)
-swap   = sq.otc.commoditySwap(fixedPrice=142.0, indexCurve=curve, notional=500, schedule=sched, r=0.045)
-ps     = sq.schema.PriceSeries(dates, values, source='broker_a', market='alberta_hay')
+Every 1.x module path stays importable, so ``sq.options``,
+``import sipQuant.otc`` and ``from sipQuant.commodity import x`` keep working.
+
+Examples
+--------
+>>> import numpy as np
+>>> import sipQuant as sq
+>>> ps = sq.data.fetch('US_VAN_TL', start='2020-01-01')
+>>> r = np.diff(np.log(ps['values']))
+>>> sq.risk.var(r, alpha=0.05, method='historical')
+>>> sq.pricing.structured.threeWayCollar(S=250, putBuyStrike=240, putSellStrike=215,
+...                                      callSellStrike=280, T=0.5, r=0.04, sigma=0.3)
 """
 
+import sys
+
 from . import schema
-from . import options
-from . import econometrics
-from . import sim
-from . import bootstrap
-from . import portfolio
+from . import pricing
 from . import risk
-from . import distributions
-from . import dimension
-from . import factor
-from . import commodity
-from . import otc
-from . import book
+from . import portfolio
+from . import trading
+from . import quant
+from . import physical
 from . import index
-from . import liquidity
+from . import data
 
-from . import ml
-from . import fit
-from . import statespace
+_LEGACY = {
+    'options': pricing.options,
+    'bootstrap': pricing.bootstrap,
+    'otc': trading.otc,
+    'book': trading.book,
+    'liquidity': trading.liquidity,
+    'econometrics': quant.econometrics,
+    'statespace': quant.statespace,
+    'factor': quant.factor,
+    'ml': quant.ml,
+    'fit': quant.fit,
+    'distributions': quant.distributions,
+    'sim': quant.sim,
+    'dimension': quant.dimension,
+    'commodity': physical.commodity,
+}
 
-__version__ = '1.0.0'
-__author__ = 'SIP Global — Systematic Index Partners'
-__license__ = 'MIT'
+for _name, _module in _LEGACY.items():
+    sys.modules[f"{__name__}.{_name}"] = _module
+    globals()[_name] = _module
+del _name, _module
+
+__version__ = '2.0.0'
+__author__ = 'SIP Global (Systematic Index Partners Ltd.)'
+__license__ = 'Apache-2.0'

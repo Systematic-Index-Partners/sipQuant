@@ -11,10 +11,6 @@ import pytest
 import sipQuant as sq
 
 
-# ---------------------------------------------------------------------------
-# commoditySwap
-# ---------------------------------------------------------------------------
-
 class TestCommoditySwap:
     def test_zero_npv_when_fixed_equals_mean_index(self):
         schedule = np.array([0.25, 0.5, 0.75, 1.0])
@@ -53,13 +49,8 @@ class TestCommoditySwap:
         indexCurve = 100.0 + rng.normal(0, 1, 8)
         fixedPrice = float(np.mean(indexCurve))
         result = sq.otc.commoditySwap(fixedPrice, indexCurve, 1000, schedule, 0.04)
-        # NPV should be small relative to notional (discount effect causes small residual)
         assert abs(result['npv']) < 100.0
 
-
-# ---------------------------------------------------------------------------
-# asianSwap
-# ---------------------------------------------------------------------------
 
 class TestAsianSwap:
     def test_npv_finite(self):
@@ -84,10 +75,6 @@ class TestAsianSwap:
         assert 'averageIndex' in result
         assert 'dv01' in result
 
-
-# ---------------------------------------------------------------------------
-# collar
-# ---------------------------------------------------------------------------
 
 class TestCollar:
     def setup_method(self):
@@ -122,10 +109,6 @@ class TestCollar:
         assert -1.5 < result['greeks']['delta'] < 1.5
 
 
-# ---------------------------------------------------------------------------
-# physicalForward
-# ---------------------------------------------------------------------------
-
 class TestPhysicalForward:
     def test_pv_positive(self):
         result = sq.otc.physicalForward(100.0, 1.0, 0.05)
@@ -156,10 +139,6 @@ class TestPhysicalForward:
         assert 'dv01' in result['greeks']
 
 
-# ---------------------------------------------------------------------------
-# swaption
-# ---------------------------------------------------------------------------
-
 class TestSwaption:
     def setup_method(self):
         self.schedule = np.array([1.0, 2.0, 3.0])
@@ -179,7 +158,6 @@ class TestSwaption:
         assert result['price'] > 0
 
     def test_put_price_positive(self):
-        # Make fixedPrice above forward swap rate so put is in the money
         params = self.params.copy()
         params['fixedPrice'] = 200.0
         result = sq.otc.swaption(**params, optType='put')
@@ -203,10 +181,6 @@ class TestSwaption:
         result = sq.otc.swaption(**self.params)
         assert np.isfinite(result['forwardSwapRate'])
 
-
-# ---------------------------------------------------------------------------
-# asianOption
-# ---------------------------------------------------------------------------
 
 class TestAsianOption:
     def setup_method(self):
@@ -235,10 +209,8 @@ class TestAsianOption:
         assert np.isfinite(result['greeks']['vega'])
 
     def test_price_lower_than_vanilla_call_approx(self):
-        # Asian option price <= vanilla call price (averaging dampens vol)
         result = sq.otc.asianOption(**self.params)
-        # Very rough upper bound: Asian typically < ATM BS call for same params
-        assert result['price'] < 20.0  # BS ATM 1Y call ~= 7.97 for sigma=0.2
+        assert result['price'] < 20.0
 
     def test_reproducible_with_seed(self):
         r1 = sq.otc.asianOption(**self.params)

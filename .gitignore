@@ -5,3 +5,4 @@ __pycache__/
 *.pyc
 .workflow/
 .env
+sipQuant.egg-info/
