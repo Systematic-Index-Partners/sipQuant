@@ -205,3 +205,6 @@ index
 
 .. automodule:: sipQuant.index.proxy
    :noindex:
+
+.. automodule:: sipQuant.index.sensitivity
+   :noindex:

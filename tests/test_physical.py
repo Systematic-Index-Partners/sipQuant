@@ -7,6 +7,7 @@ import sys
 import os
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), '..'))
 
+import numpy as np
 import pytest
 import sipQuant as sq
 
@@ -148,3 +149,19 @@ def test_catalog_fetch_url_override(monkeypatch):
         sq.physical.specs.catalog.cache_clear()
     assert seen['url'] == 'https://example.test/catalog.json'
     assert rows == entries
+
+
+def test_chain_round_trip_scalar_and_series():
+    adds = [10.0, np.array([1.0, 2.0, 3.0]), 0.0]
+    rates = [0.1, 0.0, np.array([0.05, 0.06, 0.07])]
+    stages = sq.physical.landed.chain(100.0, adds, rates)
+    assert len(stages) == 4
+    assert np.isclose(stages[1], 121.0)
+    back = sq.physical.landed.chain(stages[-1], adds, rates, inverse=True)
+    for forward, inverse in zip(stages, back):
+        assert np.allclose(forward, inverse)
+
+
+def test_chain_length_mismatch():
+    with pytest.raises(ValueError):
+        sq.physical.landed.chain(1.0, [1.0], [0.1, 0.2])
