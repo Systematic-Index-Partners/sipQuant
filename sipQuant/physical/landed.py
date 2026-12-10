@@ -9,8 +9,11 @@ fees and tariff rate quotas are not modelled.
 
 Functions
 ---------
+chain : Ordered stage chain of additive costs and proportional rates.
 landedCost : Build a landed cost from goods value, freight, insurance, duty and VAT.
 """
+
+import numpy as np
 
 
 def landedCost(price, qty, freight=0.0, insurance=0.0, originCharges=0.0,
@@ -78,3 +81,52 @@ def landedCost(price, qty, freight=0.0, insurance=0.0, originCharges=0.0,
         'perUnit': total / qty if qty > 0 else None,
         'upliftPct': (total / goods - 1) * 100 if goods > 0 else None,
     }
+
+
+def chain(value, adds, rates, inverse=False):
+    """Apply an ordered chain of stages, each mapping x to (x + a_i) * (1 + r_i).
+
+    Forward, value is the origin value x_0 and x_i = (x_(i-1) + a_i) * (1 + r_i).
+    Inverse, value is the destination value y_n and
+    y_(i-1) = y_i / (1 + r_i) - a_i. Both directions return the stage values
+    ordered origin to destination, so chain(chain(v, a, r)[-1], a, r, True)[0]
+    recovers v.
+
+    Parameters
+    ----------
+    value : float or array-like
+        Origin value (forward) or destination value (inverse). May be a time
+        series.
+    adds : sequence of float or array-like
+        Additive amount a_i of each stage, length n.
+    rates : sequence of float or array-like
+        Proportional rate r_i of each stage, length n.
+    inverse : bool
+        Solve from the destination value back to the origin value.
+
+    Returns
+    -------
+    list of n + 1 numpy values (scalars or arrays, broadcast against value,
+    adds and rates): [x_0, ..., x_n] forward, [y_0, ..., y_n] inverse.
+
+    Raises
+    ------
+    ValueError
+        If adds and rates differ in length.
+
+    Examples
+    --------
+    >>> from sipQuant.physical import landed
+    >>> [round(float(x), 6) for x in landed.chain(100.0, [10.0, 5.0], [0.1, 0.0])]
+    [100.0, 121.0, 126.0]
+    """
+    if len(adds) != len(rates):
+        raise ValueError(f"adds and rates must have the same length: got {len(adds)} and {len(rates)}.")
+    stages = [np.asarray(value, dtype=float)]
+    if inverse:
+        for a, r in zip(reversed(adds), reversed(rates)):
+            stages.append(stages[-1] / (1 + np.asarray(r, dtype=float)) - np.asarray(a, dtype=float))
+        return stages[::-1]
+    for a, r in zip(adds, rates):
+        stages.append((stages[-1] + np.asarray(a, dtype=float)) * (1 + np.asarray(r, dtype=float)))
+    return stages

@@ -376,3 +376,35 @@ if __name__ == '__main__':
             traceback.print_exc()
             failed += 1
     print(f"\n{passed} passed, {failed} failed.")
+
+
+def test_elasticities_linear_equal_cost_shares():
+    params = {'a': 60.0, 'b': 30.0, 'c': 10.0, 'zero': 0.0}
+    e = sq.index.elasticities(lambda p: p['a'] + p['b'] + p['c'] + p['zero'], params)
+    assert np.isclose(e['a'], 0.6, atol=1e-4)
+    assert np.isclose(e['b'], 0.3, atol=1e-4)
+    assert np.isclose(e['c'], 0.1, atol=1e-4)
+    assert e['zero'] == 0.0
+    assert params['a'] == 60.0
+
+
+def test_elasticities_array_params_and_names():
+    params = {'a': np.array([1.0, 3.0]), 'b': np.array([1.0, 1.0])}
+    e = sq.index.elasticities(lambda p: p['a'] + p['b'], params, names=['a'])
+    assert list(e) == ['a']
+    assert np.allclose(e['a'], [0.5, 0.75], atol=1e-4)
+
+
+def test_log_band_arithmetic():
+    band = sq.index.logBand(100.0, {'a': 0.6, 'b': 0.8}, {'a': 0.1, 'b': 0.05}, z=2.0)
+    sigma = np.sqrt(0.06 ** 2 + 0.04 ** 2)
+    assert np.isclose(band['sigma'], sigma)
+    assert np.isclose(band['lower'], 100 * np.exp(-2 * sigma))
+    assert np.isclose(band['upper'], 100 * np.exp(2 * sigma))
+    assert band['complete']
+
+
+def test_log_band_incomplete():
+    assert not sq.index.logBand(100.0, {'a': 0.6, 'b': 0.4}, {'a': 0.1})['complete']
+    assert not sq.index.logBand(100.0, {'a': 0.6}, {'a': float('nan')})['complete']
+    assert sq.index.logBand(100.0, {'a': 0.6, 'b': 0.01}, {'a': 0.1})['complete']
