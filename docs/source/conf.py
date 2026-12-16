@@ -5,8 +5,8 @@ sys.path.insert(0, os.path.abspath('../..'))
 project = 'sipQuant'
 copyright = '2026, Systematic Index Partners Ltd.'
 author = 'SIP Global (Systematic Index Partners Ltd.)'
-release = '2.0.0'
-version = '2.0'
+release = '2.1.0'
+version = '2.1'
 
 extensions = [
     'sphinx.ext.autodoc',
@@ -22,7 +22,7 @@ autodoc_member_order = 'bysource'
 autodoc_default_options = {'members': True}
 
 html_theme = 'sphinx_rtd_theme'
-html_title = 'sipQuant 2.0 | SIP Global'
+html_title = 'sipQuant 2.1 | SIP Global'
 html_static_path = ['_static']
 html_css_files = ['sip.css']
 html_logo = '_static/logo-light.png'

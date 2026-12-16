@@ -14,6 +14,8 @@ units = sq.physical.units
 containers = sq.physical.containers
 landed = sq.physical.landed
 incoterms = sq.physical.incoterms
+quality = sq.physical.quality
+laytime = sq.physical.laytime
 hs = sq.physical.hs
 specs = sq.physical.specs
 
@@ -148,3 +150,71 @@ def test_catalog_fetch_url_override(monkeypatch):
         sq.physical.specs.catalog.cache_clear()
     assert seen['url'] == 'https://example.test/catalog.json'
     assert rows == entries
+
+
+def test_settle_weight_site_defaults():
+    r = quality.settleWeight(100, 16, 14, 300, 2.5, 2, 0.5)
+    assert r['settlementWeight'] == pytest.approx(100 * (0.84 / 0.86) * 0.995 * 0.995)
+    assert r['moistureFactor'] == pytest.approx(0.84 / 0.86)
+    assert r['totalDeduction'] == pytest.approx(100 - r['settlementWeight'])
+    assert r['priceAdjustment'] == pytest.approx(r['settlementValue'] - 30000)
+    assert r['effectivePrice'] == pytest.approx(r['settlementValue'] / 100)
+
+
+def test_settle_weight_credit_dry():
+    assert quality.settleWeight(100, 12, 14)['settlementWeight'] == pytest.approx(100)
+    r = quality.settleWeight(100, 12, 14, creditDry=True)
+    assert r['settlementWeight'] == pytest.approx(100 * 0.88 / 0.86)
+    assert r['moistureDeduction'] < 0
+
+
+def test_settle_weight_zero_gross_and_errors():
+    r = quality.settleWeight(0, 16, 14, 300)
+    assert r['deductionPct'] is None and r['effectivePrice'] is None
+    for bad in ({'moisturePct': 100}, {'basisMoisturePct': -1}, {'foreignPct': -1}, {'shrinkPct': -1}, {'gross': -1}):
+        args = {'gross': 1, 'moisturePct': 10, 'basisMoisturePct': 10, **bad}
+        with pytest.raises(ValueError):
+            quality.settleWeight(**args)
+
+
+def test_cost_split():
+    exw = incoterms.costSplit('exw')
+    assert exw['riskAfter'] is None and exw['sellerPays'] == []
+    assert all(g['risk'] in ('buyer', None) for g in exw['legs'])
+    fob = incoterms.costSplit('FOB')
+    assert fob['riskAfter'] == 'originTerminal'
+    assert fob['sellerPays'] == ['loading', 'exportClearance', 'preCarriage', 'originTerminal']
+    assert [g['risk'] for g in fob['legs']][:5] == ['seller'] * 4 + ['buyer']
+    cif = incoterms.costSplit('CIF')
+    assert 'insurance' in cif['sellerPays'] and 'destinationTerminal' in cif['buyerPays']
+    assert next(g for g in cif['legs'] if g['key'] == 'insurance')['risk'] is None
+    dpu = incoterms.costSplit('DPU')
+    assert dpu['riskAfter'] == 'unloading' and dpu['buyerPays'] == ['importClearance', 'dutyTax']
+    ddp = incoterms.costSplit('DDP')
+    assert ddp['buyerPays'] == ['unloading'] and ddp['riskAfter'] == 'onCarriage'
+    assert len(ddp['legs']) == 11
+    with pytest.raises(ValueError):
+        incoterms.costSplit('XYZ')
+
+
+def test_laytime_site_defaults():
+    r = laytime.laytime(50000, 10000, 156, 12, 24, 18000, 9000)
+    assert r['allowedHours'] == 120 and r['usedHours'] == 120
+    assert r['net'] == 0 and r['expiresAfterHours'] == 156
+    assert r['allowedDays'] == 5 and r['usedDays'] == 5
+
+
+def test_laytime_demurrage_and_despatch():
+    d = laytime.laytime(50000, 10000, 180, 12, 24, 18000)
+    assert d['overHours'] == 24 and d['demurrage'] == pytest.approx(18000) and d['net'] == pytest.approx(18000)
+    s = laytime.laytime(50000, 10000, 132, 12, 24, 18000)
+    assert s['savedHours'] == 24 and s['despatchRate'] == 9000
+    assert s['despatch'] == pytest.approx(9000) and s['net'] == pytest.approx(-9000)
+
+
+def test_laytime_validation():
+    for args in ((1, 0, 1), (-1, 1, 1), (1, 1, -1)):
+        with pytest.raises(ValueError):
+            laytime.laytime(*args)
+    with pytest.raises(ValueError):
+        laytime.laytime(1, 1, 1, exceptedHours=-1)

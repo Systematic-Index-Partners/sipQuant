@@ -4,7 +4,9 @@ Local MCP server exposing SIP Global data and the sipQuant toolkit.
 Speaks the Model Context Protocol over stdio so Claude Desktop, Claude Code,
 Cursor and other MCP clients can call it. Requires the optional extra
 (``pip install "sipQuant[mcp]"``). Data tools use :mod:`sipQuant.data` and
-need ``SIP_API_KEY`` (plans: https://sipglobally.com/data/). For a hosted
+need ``SIP_API_KEY`` (plans: https://sipglobally.com/data/). The desk tools
+prepare orders, bids, tenders and data purchases through :mod:`sipQuant.desk`;
+a human finishes each one at its confirm_url. For a hosted
 server with no local install, connect to https://api.sipglobally.com/mcp.
 
 Run with the sipquant-mcp command or python -m sipQuant.mcp.
@@ -13,14 +15,17 @@ Tools
 -----
 list_indices, get_index_history, get_index_summary, index_risk,
 convert_mass, restate_price, load_container, landed_cost, hs_lookup,
-hs_search, find_specs, incoterm_info, black_scholes, implied_vol,
-commodity_swap.
+hs_search, find_specs, incoterm_info, incoterm_cost_split, settle_weight,
+laytime_demurrage, black_scholes, implied_vol,
+commodity_swap, list_products, prepare_order, prepare_bid, prepare_tender,
+start_data_checkout, get_intent_status, collect_data_key.
 
 Functions
 ---------
 main : Run the server over stdio.
 """
 
+import dataclasses
 import functools
 import math
 
@@ -33,12 +38,22 @@ from sipQuant.data import SIPAPIError
 
 INSTRUCTIONS = (
     "SIP Global publishes transparent price indices for physically settled commodity "
-    "markets, and sipQuant is its toolkit for pricing, risk and physical trade logistics. "
+    "markets, and sipQuant is its toolkit for pricing, risk, physical trade logistics and "
+    "preparing trades. "
     "Use list_indices to discover symbols, then get_index_history, get_index_summary or "
     "index_risk. Data tools require SIP_API_KEY and return every symbol in the plan "
     "(https://sipglobally.com/data/). "
-    "Dates are YYYY-MM-DD. The remaining tools are calculators for mass units, container "
-    "loads, landed cost, HS codes, the spec catalog, Incoterms, options and swaps."
+    "Dates are YYYY-MM-DD. The calculators cover mass units, container "
+    "loads, landed cost, moisture and shrink settlement, HS codes, the spec catalog, Incoterms, "
+    "laytime and demurrage, options and swaps. "
+    "The prepare_order, prepare_bid, prepare_tender and start_data_checkout tools do not place "
+    "anything: each creates an intent and returns a confirm_url. Always show the confirm_url to "
+    "the user and ask them to open it; only they can accept the terms and finish, and card "
+    "details only ever go to Stripe Checkout. Keep poll_secret out of the conversation unless "
+    "needed for get_intent_status. Never tell the user an order, bid, tender or purchase is "
+    "placed until get_intent_status reports active. Do not send acceptTerms, agreeTerms, "
+    "agreePrivacy, confirmFull or digestConsent. Orders and bids never carry payment. "
+    "collect_data_key saves a purchased key to a file and never shows it."
 )
 
 DATA_NOTE = (
@@ -77,7 +92,8 @@ def _tool(description):
                 return _plain(fn(*args, **kwargs))
             except SIPAPIError as e:
                 wait = f" Retry after {e.retry_after} seconds." if e.retry_after else ''
-                raise ToolError(f"SIP API error {e.status}: {e.message}{wait}") from None
+                detail = f" {e.fields}" if e.fields else ''
+                raise ToolError(f"SIP API error {e.status}: {e.message}{detail}{wait}") from None
 
         server.tool(description=description)(wrapper)
         return wrapper
@@ -232,6 +248,39 @@ def incoterm_info(term: str) -> dict:
     return {**info, 'seaOnly': sq.physical.incoterms.isSeaTerm(term)}
 
 
+@_tool("Default cost and risk split by leg for an Incoterms 2020 term (EXW, FCA, FAS, FOB, CFR, CIF, CPT, CIP, "
+       "DAP, DPU, DDP). Returns riskAfter (last leg at the seller's risk, null for EXW), riskPoint, the legs "
+       "in order with cost and risk, and sellerPays and buyerPays lists. FCA is taken as the seller's export "
+       "terminal. The sale contract and the carriage contract govern.")
+def incoterm_cost_split(term: str) -> dict:
+    return sq.physical.incoterms.costSplit(term)
+
+
+@_tool("Settlement weight and value after moisture, foreign matter and shrink. gross is in any one weight "
+       "unit and price is per that unit. moisture_pct is actual and basis_moisture_pct the contract basis, "
+       "both in percent. Foreign matter above foreign_allow_pct is deducted, then shrink_pct. Cargo drier "
+       "than the basis earns no extra weight unless credit_dry is true. Returns moistureFactor, the "
+       "deductions, settlementWeight, grossValue, settlementValue, priceAdjustment and effectivePrice.")
+def settle_weight(gross: float, moisture_pct: float, basis_moisture_pct: float, price: float = 0.0,
+                  foreign_pct: float = 0.0, foreign_allow_pct: float = 0.0, shrink_pct: float = 0.0,
+                  credit_dry: bool = False) -> dict:
+    return sq.physical.quality.settleWeight(gross, moisture_pct, basis_moisture_pct, price, foreign_pct,
+                                            foreign_allow_pct, shrink_pct, credit_dry)
+
+
+@_tool("Laytime, demurrage and despatch. qty is cargo in tonnes, rate_per_day tonnes per day and "
+       "elapsed_hours the time from notice of readiness to completion. Turn time and excepted time are "
+       "deducted from used time. Rates are per day. despatch_rate defaults to half of demurrage_rate. "
+       "Excepted time is assumed inside laytime and despatch is paid on all time saved. Returns allowed "
+       "and used hours and days, over and saved hours, demurrage, despatch, net (positive means the "
+       "charterer owes the owner) and expiresAfterHours.")
+def laytime_demurrage(qty: float, rate_per_day: float, elapsed_hours: float, turn_time_hours: float = 0.0,
+                      excepted_hours: float = 0.0, demurrage_rate: float = 0.0,
+                      despatch_rate: float | None = None) -> dict:
+    return sq.physical.laytime.laytime(qty, rate_per_day, elapsed_hours, turn_time_hours, excepted_hours,
+                                       demurrage_rate, despatch_rate)
+
+
 @_tool("Black-Scholes-Merton European option price with Greeks. S is spot, K strike, T years to expiry, r "
        "the continuously compounded risk-free rate and sigma the annualised volatility, all as decimals "
        "(0.05 is 5 percent). q is the continuous yield or convenience yield. option_type is call or put. "
@@ -256,6 +305,96 @@ def implied_vol(price: float, S: float, K: float, T: float, r: float, option_typ
 def commodity_swap(fixed_price: float, index_curve: list[float], notional: float,
                    schedule_years: list[float], r: float) -> dict:
     return sq.trading.otc.commoditySwap(fixed_price, index_curve, notional, schedule_years, r)
+
+
+_CONFIRM = (" Returns id, type, status, confirm_url, poll_secret, expires_at, summary and amount (paid types). "
+            "Nothing is placed yet: show confirm_url to the user and ask them to open it.")
+
+
+def _intent(intent):
+    return {**dataclasses.asdict(intent),
+            'next': 'Show confirm_url to the user. Nothing is active until get_intent_status says active.'}
+
+
+@_tool("List the data plans and tender fees with id, type, name and price. Open, needs no key.")
+def list_products() -> list[dict]:
+    return sq.desk.products()
+
+
+def _given(values):
+    return {k: v for k, v in values.items() if v is not None}
+
+
+@_tool("Prepare a market order: a bid or offer, a counter to a posting (ref), or a take of a posting on its "
+       "posted terms (mode take, ref and the party fields only). serial is the SIP ID of the market. party, "
+       "name, country (ISO 3166 alpha-2) and email of the person who will confirm are required; company is "
+       "required when party is company. Enum values: https://sipglobally.com/specs/order-schema.json." + _CONFIRM)
+def prepare_order(serial: str, party: str, name: str, country: str, email: str, mode: str | None = None,
+                  ref: str | None = None, side: str | None = None, quantity: float | None = None,
+                  unit: str | None = None, structure: str | None = None, frequency: str | None = None,
+                  firstMonth: str | None = None, price: float | None = None, currency: str | None = None,
+                  incoterm: str | None = None, place: str | None = None, payment: str | None = None,
+                  inspection: str | None = None, validity: str | None = None, packaging: str | None = None,
+                  cropYear: str | None = None, docs: list[str] | None = None, company: str | None = None,
+                  phone: str | None = None, siteUrl: str | None = None, role: str | None = None,
+                  endUse: str | None = None, notes: str | None = None) -> dict:
+    return _intent(sq.desk.prepare_order(**_given(dict(
+        serial=serial, party=party, name=name, country=country, email=email, mode=mode, ref=ref, side=side,
+        quantity=quantity, unit=unit, structure=structure, frequency=frequency, firstMonth=firstMonth,
+        price=price, currency=currency, incoterm=incoterm, place=place, payment=payment, inspection=inspection,
+        validity=validity, packaging=packaging, cropYear=cropYear, docs=docs, company=company, phone=phone,
+        siteUrl=siteUrl, role=role, endUse=endUse, notes=notes))))
+
+
+@_tool("Prepare a bid on a Clearance Tender or a quote on a Sourcing Mandate, for the full published quantity. "
+       "tender is the tender id, price is per tender unit, validity is close or a YYYY-MM-DD date on or before "
+       "the close, country is ISO 3166 alpha-2, and email is the person who will confirm. Bidding is free." + _CONFIRM)
+def prepare_bid(tender: str, price: float, validity: str, company: str, name: str, email: str, country: str,
+                currency: str | None = None, notes: str | None = None) -> dict:
+    return _intent(sq.desk.prepare_bid(**_given(dict(
+        tender=tender, price=price, validity=validity, company=company, name=name, email=email,
+        country=country, currency=currency, notes=notes))))
+
+
+@_tool("Prepare a Clearance Tender (side sell) or Sourcing Mandate (side buy). country is the ISO 3166 alpha-2 "
+       "code of the location, contactCountry that of the company, deliveryFrom and deliveryTo are YYYY-MM, "
+       "reserve is the price per unit in USD. Set offCatalog true with commodity, grade and origin when no "
+       "market fits, else give market. The tender fee (USD 450 buy, 350 sell, plus tax) is paid by the user "
+       "on the confirm page." + _CONFIRM)
+def prepare_tender(side: str, quantity: float, unit: str, location: str, country: str, incoterm: str,
+                   deliveryFrom: str, deliveryTo: str, packing: str, cropYear: str, payment: str,
+                   inspection: str, reserve: float, company: str, name: str, email: str, contactCountry: str,
+                   role: str, market: str | None = None, offCatalog: bool | None = None,
+                   commodity: str | None = None, grade: str | None = None, origin: str | None = None,
+                   windowDays: int | None = None, documents: list[str] | None = None,
+                   phone: str | None = None, website: str | None = None, notes: str | None = None) -> dict:
+    return _intent(sq.desk.prepare_tender(**_given(dict(
+        side=side, quantity=quantity, unit=unit, location=location, country=country, incoterm=incoterm,
+        deliveryFrom=deliveryFrom, deliveryTo=deliveryTo, packing=packing, cropYear=cropYear, payment=payment,
+        inspection=inspection, reserve=reserve, company=company, name=name, email=email,
+        contactCountry=contactCountry, role=role, market=market, offCatalog=offCatalog, commodity=commodity,
+        grade=grade, origin=origin, windowDays=windowDays, documents=documents, phone=phone, website=website,
+        notes=notes))))
+
+
+@_tool("Start a data plan purchase. plan is annual or monthly and email receives the key. The user pays on "
+       "the Stripe Checkout page reached from the confirm page." + _CONFIRM)
+def start_data_checkout(plan: str, email: str) -> dict:
+    return _intent(sq.desk.buy_data(plan, email))
+
+
+@_tool("State of an intent from prepare_order, prepare_bid, prepare_tender or start_data_checkout. Returns "
+       "id, type, status (awaiting_confirmation, awaiting_email, awaiting_payment, active, declined, expired "
+       "or cancelled), expires_at and result. Only active means the action happened.")
+def get_intent_status(id: str, poll_secret: str) -> dict:
+    return sq.desk.status(sq.desk.Intent(id, poll_secret=poll_secret))
+
+
+@_tool("Collect the API key bought with start_data_checkout once its status is active and key_ready is "
+       "true. The key is saved to a file readable by sipQuant and is never returned. Works once per "
+       "purchase. A different key already saved is renamed to a .bak file first. Returns saved (the file path), key_id and previous (the backup path or null).")
+def collect_data_key(id: str, poll_secret: str) -> dict:
+    return sq.desk.collect_key(sq.desk.Intent(id, poll_secret=poll_secret))
 
 
 def main():

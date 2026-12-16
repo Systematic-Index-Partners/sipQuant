@@ -98,13 +98,14 @@ cost = sq.physical.landed.landedCost(price=240, qty=load['netKg'] / 1000,
                                      freight=2800, insurance=60, dutyPct=0, vatPct=5)
 ```
 
-The calculators published at [sipglobally.com/tools](https://sipglobally.com/tools/), ported to code: container loading, landed cost, unit conversion, HS code lookup, the spec catalog and Incoterms 2020.
+The calculators published at [sipglobally.com/tools](https://sipglobally.com/tools/), ported to code: container loading, landed cost, moisture and shrink settlement, laytime and demurrage, unit conversion, HS code lookup, the spec catalog and Incoterms 2020 (with a cost and risk split).
 
 ## Package map
 
 | Area | Contents |
 | --- | --- |
 | `sq.data` | SIP Global API client: `catalog`, `fetch`, `SIPAPIError`. |
+| `sq.desk` | Prepare orders, bids, tenders and data purchases: `prepare_order`, `prepare_bid`, `prepare_tender`, `buy_data`, `status`, `wait`, `collect_key`. |
 | `sq.schema` | Validated containers: `PriceSeries`, `SparsePriceSeries`, `TradeRecord`, `QuoteSheet`, `ForwardCurve`, `OTCPosition`, `IndexSpec`. |
 | `sq.pricing.options` | Black-Scholes, binomial, trinomial, implied vol, Kirk spread, barrier, Asian, Monte Carlo. |
 | `sq.pricing.structured` | Three-way collar, participating forward, knock-out forward, collared swap, accumulator. |
@@ -113,7 +114,7 @@ The calculators published at [sipglobally.com/tools](https://sipglobally.com/too
 | `sq.portfolio` | Mean-variance, efficient frontier, risk parity, HRP, Black-Litterman, max Sharpe, min CVaR. |
 | `sq.trading` | OTC instruments (`otc`), dealer book (`book`), liquidity (`liquidity`), order vocabulary (`orders`). |
 | `sq.quant` | Econometrics, state space, factors, ML, fitting, distributions, simulation, dimensionality reduction. |
-| `sq.physical` | Basis and differentials, units, containers, landed cost, Incoterms, HS codes, spec catalog. |
+| `sq.physical` | Basis and differentials, units, containers, landed cost, Incoterms, moisture settlement, laytime, HS codes, spec catalog. |
 | `sq.index` | Index calculation, audit trail, restatement, roll schedule, proxy regression, backtest. |
 
 Every 1.x import path (`sq.options`, `sq.otc`, `sq.fit`, `sipQuant.commodity` and the rest) still resolves.
@@ -134,6 +135,23 @@ claude mcp add sip-local -e SIP_API_KEY=$SIP_API_KEY -- sipquant-mcp
 ```
 
 Setup for Claude Desktop and Cursor, and the full tool list, are in the [docs](https://sipquant.readthedocs.io/en/latest/mcp.html).
+
+## Let your AI assistant place orders and buy data
+
+`sq.desk` and the local MCP server prepare orders, bids, tenders and data purchases. They never complete one: each returns a `confirm_url` that a human opens to accept the terms, and card details only go to Stripe Checkout.
+
+```python
+import sipQuant as sq
+
+intent = sq.desk.buy_data('annual', 'me@example.com')
+print(intent.confirm_url)          # you open this link and pay on Stripe
+if sq.desk.wait(intent)['status'] == 'active':
+    sq.desk.collect_key(intent)    # saves ~/.config/sipquant/key, never prints the key
+```
+
+`collect_key` raises `SIPAPIError` 409 `not_ready` until the key is issued and 410 `already_collected` after, and `cancel` raises 409 `not_cancellable` once an intent is active or declined. A different key already saved is renamed to `key.<UTC timestamp>.bak` first. A stale saved key only affects creating intents, since `status`, `cancel`, `wait` and `collect_key` send the poll secret and no `Authorization` header.
+
+With `sipquant-mcp` connected, ask your assistant to prepare an order or buy a plan. It replies with the `confirm_url` for you to open and checks `get_intent_status` before saying anything is placed.
 
 ## Data plans
 

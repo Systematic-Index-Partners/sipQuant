@@ -10,6 +10,7 @@ Python standard library.
 Areas
 -----
 data      : SIP Global REST API client: index catalog and price history.
+desk      : Prepare orders, bids, tenders and data purchases for a human to confirm.
 schema    : Validated data containers (PriceSeries, ForwardCurve, TradeRecord, ...).
 pricing   : Options, curve bootstrapping and structured products.
 risk      : VaR, CVaR, component VaR, stress tests, drawdown and ratios.
@@ -46,6 +47,7 @@ from . import quant
 from . import physical
 from . import index
 from . import data
+from . import desk
 
 _LEGACY = {
     'options': pricing.options,
@@ -69,6 +71,6 @@ for _name, _module in _LEGACY.items():
     globals()[_name] = _module
 del _name, _module
 
-__version__ = '2.0.0'
+__version__ = '2.1.0'
 __author__ = 'SIP Global (Systematic Index Partners Ltd.)'
 __license__ = 'Apache-2.0'

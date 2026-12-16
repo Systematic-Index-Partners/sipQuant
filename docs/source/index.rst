@@ -31,6 +31,7 @@ Areas
 Area           Contents
 =============  =================================================================
 ``data``       SIP Global REST API client (API key required)
+``desk``       Prepare orders, bids, tenders and data purchases for a human to confirm
 ``schema``     Validated input containers shared by every module
 ``pricing``    Options, curve bootstrapping and structured products
 ``risk``       VaR, CVaR, drawdown, ratios and tail estimators
@@ -54,6 +55,7 @@ Area           Contents
    :caption: Areas
 
    data
+   desk
    schema
    pricing
    risk

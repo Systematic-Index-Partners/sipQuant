@@ -34,5 +34,5 @@ def test_from_import():
 
 
 def test_metadata():
-    assert sq.__version__ == '2.0.0'
+    assert sq.__version__ == '2.1.0'
     assert sq.__license__ == 'Apache-2.0'

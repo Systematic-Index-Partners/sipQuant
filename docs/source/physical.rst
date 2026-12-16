@@ -5,7 +5,7 @@ physical: The physical side of a trade
 ``physical.commodity`` prices basis, carry, grade and freight. The other
 modules are the tools published at https://sipglobally.com/tools/, ported to
 code with the same inputs and formulas: unit conversion, container loading,
-landed cost, Incoterms, HS codes and the spec catalog.
+landed cost, Incoterms, moisture settlement, laytime, HS codes and the spec catalog.
 
 .. code-block:: python
 
@@ -106,6 +106,48 @@ of place a term names and on which side.
    print(ph.incoterms.isOriginTerm('FCA'), ph.incoterms.isSeaTerm('CIP'))
    print(ph.incoterms.namedPlace('FOB'), ph.incoterms.namedPlace('DDP'))
 
+``costSplit`` gives the default cost and risk split by leg (loading, export
+clearance, carriage, insurance, destination handling, import clearance, duty
+and unloading) for a term, with ``riskAfter`` naming the last leg at the
+seller's risk. It assumes the FCA named place is the seller's export terminal
+and that the carriage contract carries destination terminal charges for CPT
+and CIP but not for CFR and CIF. The sale contract and the carriage contract
+govern.
+
+.. code-block:: python
+
+   split = ph.incoterms.costSplit('CIF')
+   print(split['riskAfter'], split['sellerPays'], split['buyerPays'])
+
+quality
+-------
+
+Settlement weight after moisture, foreign matter and shrink, as in the
+moisture and shrink calculator. Moisture is restated to the contract basis
+and capped at no credit unless ``creditDry``; foreign matter above the
+allowance and then shrink are deducted from what remains. Quality premiums
+and discounts are not modelled.
+
+.. code-block:: python
+
+   r = ph.quality.settleWeight(100, 16, 14, price=300, foreignPct=2.5,
+                               foreignAllowPct=2, shrinkPct=0.5)
+   print(r['settlementWeight'], r['deductionPct'], r['effectivePrice'])
+
+laytime
+-------
+
+Allowed laytime is cargo over the rate per day. Used time is elapsed hours
+less turn time and excepted time. Time over the allowance earns demurrage and
+time saved earns despatch (default half the demurrage rate). Excepted time is
+assumed to fall inside laytime and despatch is paid on all time saved.
+
+.. code-block:: python
+
+   r = ph.laytime.laytime(50000, 10000, 180, turnTimeHours=12, exceptedHours=24,
+                          demurrageRate=18000)
+   print(r['overHours'], r['demurrage'], r['net'])
+
 hs
 --
 
@@ -176,6 +218,10 @@ API
 .. automodule:: sipQuant.physical.landed
 
 .. automodule:: sipQuant.physical.incoterms
+
+.. automodule:: sipQuant.physical.quality
+
+.. automodule:: sipQuant.physical.laytime
 
 .. automodule:: sipQuant.physical.hs
 

@@ -8,9 +8,12 @@ area. It uses the standard library for HTTP.
 Access
 ------
 
-A SIP Global API key is always required. Pass ``key=`` or set ``SIP_API_KEY``;
-the key is sent as ``Authorization: Bearer <key>``. With no key, ``sq.data``
-raises ``SIPAPIError(401)`` locally and sends no request. SIP Indices are
+A SIP Global API key is required for index data. The key is the ``key=``
+argument, else ``SIP_API_KEY``, else the first line of
+``~/.config/sipquant/key`` (``$XDG_CONFIG_HOME/sipquant/key`` when set), and
+is sent as ``Authorization: Bearer <key>``. With no key, ``sq.data`` raises
+``SIPAPIError(401)`` locally and sends no request. ``sq.desk.collect_key``
+writes that file for you. SIP Indices are
 published daily, with history from June 1988; ``sq.data.catalog()`` lists the
 indices your key can access. Plans and keys are at https://sipglobally.com/data/.
 
@@ -80,9 +83,16 @@ The symbol is URL quoted.
 Errors
 ------
 
-Every error response carries a JSON body ``{"error": "message"}``. The client
-raises ``SIPAPIError`` with ``status`` and ``message`` set from it. When the
-body is missing or not JSON, a standard message for the status is used.
+Every error response carries a JSON body ``{"error": "message"}``, or on the
+intent routes ``{"error": {"code": "...", "message": "...", "fields": {...}}}``.
+The client raises ``SIPAPIError`` with ``status`` and ``message`` set from it,
+plus ``code`` and ``fields`` when present. When the body is missing or not
+JSON, a standard message for the status is used. A request that gets no
+response (connection refused, timeout) raises ``SIPAPIError`` with status 0.
+
+Requests are retried twice. A 429 waits for ``Retry-After`` (at most 30
+seconds); 502, 503 and 504 are retried for GET and for requests that carry an
+``Idempotency-Key``. Other statuses raise at once.
 
 ======  ================================================================
 Status  Meaning
@@ -91,21 +101,10 @@ Status  Meaning
 401     Missing or invalid API key
 403     Symbol not included in your plan
 404     Unknown symbol
+409     Idempotency key reused with a different body (``sq.desk``)
+410     Expired, or key already collected (``sq.desk``)
 429     Rate limited. ``retry_after`` holds the ``Retry-After`` seconds
 ======  ================================================================
-
-.. code-block:: python
-
-   import time
-
-   def fetchWithRetry(symbol, **kwargs):
-       try:
-           return sq.data.fetch(symbol, **kwargs)
-       except sq.data.SIPAPIError as e:
-           if e.status != 429:
-               raise
-           time.sleep(e.retry_after or 1)
-           return sq.data.fetch(symbol, **kwargs)
 
 API
 ---

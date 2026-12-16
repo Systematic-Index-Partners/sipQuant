@@ -11,6 +11,12 @@ data
 .. automodule:: sipQuant.data
    :noindex:
 
+desk
+----
+
+.. automodule:: sipQuant.desk
+   :noindex:
+
 schema
 ------
 
@@ -186,6 +192,12 @@ physical
    :noindex:
 
 .. automodule:: sipQuant.physical.incoterms
+   :noindex:
+
+.. automodule:: sipQuant.physical.quality
+   :noindex:
+
+.. automodule:: sipQuant.physical.laytime
    :noindex:
 
 .. automodule:: sipQuant.physical.hs

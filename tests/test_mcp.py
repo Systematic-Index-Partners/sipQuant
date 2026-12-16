@@ -10,6 +10,7 @@ import numpy as np
 import pytest
 
 pytest.importorskip('mcp')
+from mcp.server.fastmcp.exceptions import ToolError
 
 import sipQuant as sq
 from sipQuant import mcp as sipmcp
@@ -38,9 +39,78 @@ def test_tools_registered():
     assert names == {
         'list_indices', 'get_index_history', 'get_index_summary', 'index_risk',
         'convert_mass', 'restate_price', 'load_container', 'landed_cost', 'hs_lookup',
-        'hs_search', 'find_specs', 'incoterm_info', 'black_scholes', 'implied_vol',
-        'commodity_swap',
+        'hs_search', 'find_specs', 'incoterm_info', 'incoterm_cost_split', 'settle_weight',
+        'laytime_demurrage', 'black_scholes', 'implied_vol', 'commodity_swap',
+        'list_products', 'prepare_order', 'prepare_bid', 'prepare_tender', 'start_data_checkout',
+        'get_intent_status', 'collect_data_key',
     }
+
+
+def _intent(kind='order'):
+    return sq.desk.Intent('int_abc', kind, 'awaiting_confirmation', 'https://sipglobally.com/confirm/int_abc#c=t',
+                          'ps_x', '2026-12-16T18:00:00Z', {'title': 'T', 'lines': []}, None)
+
+
+def test_instructions_require_showing_confirm_url():
+    assert 'confirm_url' in sipmcp.INSTRUCTIONS and 'read-only' not in sipmcp.INSTRUCTIONS
+    assert 'until get_intent_status reports active' in sipmcp.INSTRUCTIONS
+
+
+def test_list_products(monkeypatch):
+    monkeypatch.setattr(sq.desk, 'products', lambda: [{'id': 'tender_buy'}])
+    assert sipmcp.list_products() == [{'id': 'tender_buy'}]
+
+
+def test_prepare_order_tool(monkeypatch):
+    seen = {}
+    monkeypatch.setattr(sq.desk, 'prepare_order', lambda **f: seen.update(f) or _intent())
+    out = sipmcp.prepare_order('SIP-1', 'person', 'A', 'CA', 'a@b.co', side='sell')
+    json.dumps(out)
+    assert seen == {'serial': 'SIP-1', 'party': 'person', 'name': 'A', 'country': 'CA', 'email': 'a@b.co', 'side': 'sell'}
+    assert out['confirm_url'].startswith('https://sipglobally.com/confirm/') and out['poll_secret'] == 'ps_x'
+    assert 'confirm_url' in out['next']
+
+
+def test_prepare_bid_tool(monkeypatch):
+    seen = {}
+    monkeypatch.setattr(sq.desk, 'prepare_bid', lambda tender, **f: seen.update(tender=tender, **f) or _intent('bid'))
+    sipmcp.prepare_bid('TND-1', 9400, 'close', 'Co', 'A', 'a@b.co', 'CA')
+    assert seen == {'tender': 'TND-1', 'price': 9400, 'validity': 'close', 'company': 'Co', 'name': 'A',
+                    'email': 'a@b.co', 'country': 'CA'}
+
+
+def test_prepare_tender_tool(monkeypatch):
+    seen = {}
+    monkeypatch.setattr(sq.desk, 'prepare_tender', lambda **f: seen.update(f) or _intent('tender'))
+    out = sipmcp.prepare_tender('buy', 100, 't', 'Rotterdam', 'NL', 'CIF', '2027-01', '2027-03', 'bulk', '2026',
+                                'LC', 'SGS', 500, 'Co', 'A', 'a@b.co', 'CA', 'trader', windowDays=60)
+    assert out['type'] == 'tender' and seen['windowDays'] == 60 and 'notes' not in seen
+
+
+def test_start_data_checkout_tool(monkeypatch):
+    monkeypatch.setattr(sq.desk, 'buy_data', lambda plan, email: _intent('data_plan'))
+    assert sipmcp.start_data_checkout('annual', 'a@b.co')['type'] == 'data_plan'
+
+
+def test_get_intent_status_tool(monkeypatch):
+    seen = {}
+    monkeypatch.setattr(sq.desk, 'status', lambda intent: seen.update(id=intent.id, secret=intent.poll_secret) or {'status': 'active'})
+    assert sipmcp.get_intent_status('int_abc', 'ps_x') == {'status': 'active'}
+    assert seen == {'id': 'int_abc', 'secret': 'ps_x'}
+
+
+def test_collect_data_key_tool_never_returns_key(monkeypatch):
+    monkeypatch.setattr(sq.desk, 'collect_key', lambda intent: {'saved': '/k', 'key_id': 'kid', 'previous': None})
+    assert sipmcp.collect_data_key('int_abc', 'ps_x') == {'saved': '/k', 'key_id': 'kid', 'previous': None}
+
+
+def test_intent_error_becomes_tool_error(monkeypatch):
+    def fail(**fields):
+        raise sq.data.SIPAPIError(400, 'Bad.', fields={'email': 'Required'})
+
+    monkeypatch.setattr(sq.desk, 'prepare_order', fail)
+    with pytest.raises(ToolError, match="400: Bad. .*email"):
+        sipmcp.prepare_order({})
 
 
 def test_list_indices(monkeypatch):
@@ -116,6 +186,21 @@ def test_restate_price():
 def test_load_container():
     out = sipmcp.load_container(120, 100, 120, 600, '40hc')
     assert out['units'] == 40 and out['limit'] in ('weight', 'volume', 'balanced')
+
+
+def test_settle_weight():
+    out = sipmcp.settle_weight(100, 16, 14, 300, 2.5, 2, 0.5)
+    assert out['settlementWeight'] == pytest.approx(100 * (0.84 / 0.86) * 0.995 * 0.995)
+
+
+def test_incoterm_cost_split():
+    out = sipmcp.incoterm_cost_split('fob')
+    assert out['riskAfter'] == 'originTerminal' and 'mainCarriage' in out['buyerPays']
+
+
+def test_laytime_demurrage():
+    out = sipmcp.laytime_demurrage(50000, 10000, 156, 12, 24, 18000, 9000)
+    assert out['allowedHours'] == 120 and out['net'] == 0
 
 
 def test_landed_cost():
